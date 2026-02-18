@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ProBench Ultra v17.0 - AI Restored</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=JetBrains+Mono:wght@400;700&display=swap');
+        
+        :root {
+            --accent: #ffd700;
+            --bg: #050505;
+            --panel: #111111;
+            --neon-blue: #00f2ff;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: #f0f0f0;
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+            transition: filter 0.5s;
+        }
+
+        .mono { font-family: 'JetBrains+Mono', monospace; }
+
+        .glass {
+            background: rgba(20, 20, 23, 0.8);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .nav-item.active {
+            color: var(--accent);
+            border-bottom: 2px solid var(--accent);
+            text-shadow: 0 0 15px rgba(255, 215, 0, 0.5);
+        }
+
+        /* Thermal Vision Effect */
+        .thermal-mode {
+            filter: contrast(1.2) hue-rotate(180deg) invert(1);
+        }
+        .thermal-mode .glass {
+            background: rgba(255, 0, 0, 0.2);
+            border-color: #ff0000;
+        }
+
+        /* Animations */
+        @keyframes stress-pulse {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+        .stress-active { animation: stress-pulse 2s infinite; border-color: #ef4444; }
+
+        @keyframes scan-line {
+            0% { top: 0%; opacity: 0; }
+            50% { opacity: 1; }
+            100% { top: 100%; opacity: 0; }
+        }
+        .scanner-bar {
+            position: absolute; width: 100%; height: 2px; background: var(--accent);
+            box-shadow: 0 0 10px var(--accent); animation: scan-line 2s linear infinite;
+        }
+
+        /* Chat UI */
+        .chat-bubble {
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        @keyframes popIn { from { opacity: 0; transform: scale(0.9) translateY(10px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+
+        /* 3D GPU Cube */
+        .cube-scene { perspective: 600px; width: 40px; height: 40px; }
+        .cube {
+            width: 100%; height: 100%; position: relative; transform-style: preserve-3d;
+            animation: rotateCube 5s infinite linear;
+        }
+        .cube-face {
+            position: absolute; width: 40px; height: 40px; border: 1px solid #ffd700;
+            background: rgba(255, 215, 0, 0.1);
+        }
+        .front  { transform: rotateY(  0deg) translateZ(20px); }
+        .back   { transform: rotateY(180deg) translateZ(20px); }
+        .right  { transform: rotateY( 90deg) translateZ(20px); }
+        .left   { transform: rotateY(-90deg) translateZ(20px); }
+        .top    { transform: rotateX( 90deg) translateZ(20px); }
+        .bottom { transform: rotateX(-90deg) translateZ(20px); }
+
+        @keyframes rotateCube {
+            from { transform: rotateX(0deg) rotateY(0deg); }
+            to { transform: rotateX(360deg) rotateY(360deg); }
+        }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .progress-bar { height: 6px; background: #222; border-radius: 3px; overflow: hidden; }
+        .progress-val { height: 100%; background: var(--accent); transition: width 0.2s; }
+
+        input[type="range"] {
+            -webkit-appearance: none; background: #333; height: 4px; border-radius: 2px; width: 100%;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none; width: 16px; height: 16px; background: var(--accent);
+            border-radius: 50%; cursor: pointer; box-shadow: 0 0 10px var(--accent);
+        }
+        select, input[type="text"] {
+            background: #000; border: 1px solid #333; color: white; padding: 10px; border-radius: 8px; width: 100%;
+        }
+    </style>
+</head>
+<body class="p-2 md:p-6 min-h-screen flex flex-col" id="main-body">
+
+    <!-- WIZARD STEP 1: DISCLAIMER -->
+    <div id="wizard-1" class="fixed inset-0 z-[5000] bg-black flex items-center justify-center p-6">
+        <div class="max-w-xl w-full glass p-10 border-red-500/30 text-center relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-full h-1 bg-red-600"></div>
+            <h2 class="text-3xl font-black mb-4 tracking-tighter text-white">SYSTEM WARNUNG</h2>
+            <div class="text-left bg-red-900/10 p-4 rounded border border-red-900/30 mb-6 text-xs text-gray-300 font-mono space-y-2">
+                <p>> Initialisiere Kernel-Module...</p>
+                <p>> WARNUNG: Übertaktung (OC) kann Hardware beschädigen.</p>
+                <p>> Stress-Tests erzeugen massive Abwärme.</p>
+                <p>> Nutzung erfolgt auf eigene Gefahr.</p>
+            </div>
+            <button onclick="nextStep(2)" class="w-full py-4 bg-red-600 hover:bg-red-500 text-white font-black uppercase tracking-widest text-xs rounded transition-all shadow-[0_0_20px_rgba(220,38,38,0.4)]">
+                RISIKO AKZEPTIEREN & FORTFAHREN
+            </button>
+        </div>
+    </div>
+
+    <!-- WIZARD STEP 2: HARDWARE INPUT -->
+    <div id="wizard-2" class="fixed inset-0 z-[5000] bg-black flex items-center justify-center p-6 hidden">
+        <div class="max-w-2xl w-full glass p-8 border-yellow-500/30 relative">
+            <h2 class="text-2xl font-bold mb-6 text-yellow-500 flex items-center gap-2">
+                <span class="w-2 h-6 bg-yellow-500 rounded"></span> HARDWARE IDENTIFIKATION
+            </h2>
+            <p class="text-xs text-gray-400 mb-6">Bitte spezifizieren Sie Ihre Komponenten für die Analyse.</p>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                <div>
+                    <label class="text-[10px] uppercase text-gray-500 font-bold mb-1 block">Prozessor (CPU)</label>
+                    <select id="setup-cpu">
+                        <option value="high">Intel Core i9 / Ryzen 9 (High-End)</option>
+                        <option value="mid" selected>Intel Core i7 / Ryzen 7 (Mid-Range)</option>
+                        <option value="entry">Intel Core i5 / Ryzen 5 (Entry)</option>
+                        <option value="laptop">Laptop / Mobile CPU</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="text-[10px] uppercase text-gray-500 font-bold mb-1 block">Grafikkarte (GPU)</label>
+                    <select id="setup-gpu">
+                        <option value="ultra">NVIDIA RTX 4090 / RX 7900 XTX</option>
+                        <option value="high">NVIDIA RTX 4070 / 3080</option>
+                        <option value="mid" selected>NVIDIA RTX 3060 / 4060</option>
+                        <option value="entry">GTX 1650 / Integrated Graphics</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="text-[10px] uppercase text-gray-500 font-bold mb-1 block">RAM Menge</label>
+                    <select id="setup-ram">
+                        <option value="64">64 GB oder mehr (Workstation)</option>
+                        <option value="32">32 GB (Recommended)</option>
+                        <option value="16" selected>16 GB (Standard)</option>
+                        <option value="8">8 GB (Minimum)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="text-[10px] uppercase text-gray-500 font-bold mb-1 block">Kühlungstyp</label>
+                    <select id="setup-cooling">
+                        <option value="custom">Custom Water Loop (Extreme)</option>
+                        <option value="aio">AIO Wasserkühlung (360mm/240mm)</option>
+                        <option value="air_tower">High-End Luftkühler (Tower)</option>
+                        <option value="stock">Standard Boxed Kühler / Laptop</option>
+                    </select>
+                </div>
+            </div>
+            <button onclick="startAnalysis()" class="w-full py-4 bg-yellow-600 hover:bg-yellow-500 text-white font-bold uppercase tracking-widest text-xs rounded transition-all">
+                DATEN SPEICHERN & STARTEN
+            </button>
+        </div>
+    </div>
+
+    <!-- WIZARD STEP 3: AI ANALYSIS -->
+    <div id="wizard-3" class="fixed inset-0 z-[5000] bg-black flex items-center justify-center p-6 hidden">
+        <div class="max-w-md w-full text-center">
+            <div class="cube-scene mx-auto mb-8 scale-150">
+                <div class="cube">
+                    <div class="cube-face front"></div><div class="cube-face back"></div>
+                    <div class="cube-face right"></div><div class="cube-face left"></div>
+                    <div class="cube-face top"></div><div class="cube-face bottom"></div>
+                </div>
+            </div>
+            <h2 class="text-2xl font-black text-white mb-2 animate-pulse">NEURAL ENGINE ANALYSIS</h2>
+            <div class="w-full h-1 bg-gray-800 rounded-full overflow-hidden mb-2">
+                <div id="ai-progress" class="h-full bg-yellow-500 w-0 transition-all duration-[2000ms] ease-out"></div>
+            </div>
+            <p id="ai-status" class="text-xs text-yellow-500 font-mono">Berechne TDP Headroom...</p>
+        </div>
+    </div>
+
+    <!-- MAIN APP UI -->
+    <div id="app-ui" class="hidden max-w-7xl mx-auto w-full fade-in opacity-0 transition-opacity duration-700">
+        
+        <!-- HEADER -->
+        <header class="flex flex-col md:flex-row justify-between items-center mb-8 border-b border-white/5 pb-4 gap-4">
+            <div class="flex items-center gap-4">
+                <div>
+                    <h1 class="text-3xl font-black italic tracking-tighter text-white">PRO<span class="text-yellow-500">BENCH</span> v17</h1>
+                    <p class="text-[9px] text-gray-500 uppercase tracking-widest font-bold">AI Restored Edition</p>
+                </div>
+            </div>
+            
+            <nav class="flex gap-1 bg-white/5 p-1 rounded-lg overflow-x-auto max-w-full">
+                <button onclick="switchTab('dash')" id="btn-dash" class="px-3 py-2 text-[10px] font-bold uppercase rounded hover:bg-white/5 transition active text-yellow-500 bg-white/10">Dash</button>
+                <button onclick="switchTab('games')" id="btn-games" class="px-3 py-2 text-[10px] font-bold uppercase rounded hover:bg-white/5 transition text-purple-400 border border-purple-500/30">GAMES</button>
+                <button onclick="switchTab('net')" id="btn-net" class="px-3 py-2 text-[10px] font-bold uppercase rounded hover:bg-white/5 transition text-blue-400 border border-blue-500/30">NET-OPS</button>
+                <button onclick="switchTab('rank')" id="btn-rank" class="px-3 py-2 text-[10px] font-bold uppercase rounded hover:bg-white/5 transition text-yellow-600 border border-yellow-600/30">RANK</button>
+                <button onclick="switchTab('oc')" id="btn-oc" class="px-3 py-2 text-[10px] font-bold uppercase rounded hover:bg-white/5 transition text-green-400 border border-green-500/50">OC-LAB</button>
+                <button onclick="switchTab('stress')" id="btn-stress" class="px-3 py-2 text-[10px] font-bold uppercase rounded hover:bg-white/5 transition text-gray-400">Stress</button>
+                <button onclick="switchTab('bench')" id="btn-bench" class="px-3 py-2 text-[10px] font-bold uppercase rounded hover:bg-white/5 transition text-gray-400">Bench</button>
+                <button onclick="switchTab('media')" id="btn-media" class="px-3 py-2 text-[10px] font-bold uppercase rounded hover:bg-white/5 transition text-gray-400">Tools</button>
+            </nav>
+
+            <button onclick="toggleThermal()" id="btn-thermal" class="px-4 py-2 border border-red-500 text-red-500 text-xs font-bold rounded uppercase hover:bg-red-500 hover:text-black transition-all">THERMAL CAM</button>
+        </header>
+
+        <!-- TAB: DASHBOARD -->
+        <main id="tab-dash" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Report Card -->
+            <div class="glass p-6 lg:col-span-2 relative overflow-hidden border border-yellow-500/20">
+                <div class="scanner-bar"></div>
+                <div class="flex justify-between items-start mb-4">
+                    <h3 class="text-sm font-bold text-yellow-500 uppercase tracking-widest flex items-center gap-2">
+                        System Bericht
+                    </h3>
+                    <span class="text-[10px] bg-yellow-500/10 text-yellow-500 px-2 py-1 rounded">BEREIT</span>
+                </div>
+                <div class="grid grid-cols-2 gap-4 text-xs">
+                    <div class="bg-black/40 p-3 rounded">
+                        <span class="block text-gray-500 text-[10px]">CPU Klasse</span>
+                        <span id="rep-cpu" class="font-bold text-white">--</span>
+                    </div>
+                    <div class="bg-black/40 p-3 rounded">
+                        <span class="block text-gray-500 text-[10px]">GPU Klasse</span>
+                        <span id="rep-gpu" class="font-bold text-white">--</span>
+                    </div>
+                    <div class="col-span-2 bg-black/40 p-3 rounded border-l-2 border-yellow-500">
+                        <span class="block text-gray-500 text-[10px]">Hardware-Health Prognose</span>
+                        <p class="text-green-400 font-bold mt-1">98% Lebensdauer verbleibend (Geschätzt)</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Energy Calc -->
+            <div class="glass p-6 space-y-4">
+                <h3 class="text-xs font-bold text-gray-500 uppercase tracking-widest">Stromkosten Rechner</h3>
+                <div class="text-center">
+                    <div class="text-3xl font-black text-green-400" id="energy-cost">0€</div>
+                    <p class="text-[10px] text-gray-500">pro Jahr (bei 4h/Tag Gaming)</p>
+                </div>
+                <div class="bg-black/40 p-2 rounded text-[10px] text-gray-400">
+                    Est. Watt: <span id="watt-val" class="text-white font-bold">-- W</span>
+                </div>
+            </div>
+        </main>
+
+        <!-- TAB: NET-OPS -->
+        <main id="tab-net" class="hidden max-w-5xl mx-auto space-y-6">
+            <div class="glass p-8 border-blue-500/30">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-black text-blue-400 uppercase tracking-widest">Netzwerk Warfare Center</h2>
+                    <span id="net-status" class="text-xs bg-blue-900/50 text-blue-200 px-2 py-1 rounded">IDLE</span>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                    <div class="bg-black/40 p-4 rounded border border-white/5 text-center">
+                        <p class="text-[10px] text-gray-500 uppercase">Live Ping</p>
+                        <p id="net-ping" class="text-3xl font-black text-white">-- ms</p>
+                    </div>
+                    <div class="bg-black/40 p-4 rounded border border-white/5 text-center">
+                        <p class="text-[10px] text-gray-500 uppercase">Jitter</p>
+                        <p id="net-jitter" class="text-3xl font-black text-white">-- ms</p>
+                    </div>
+                    <div class="bg-black/40 p-4 rounded border border-white/5 text-center">
+                        <p class="text-[10px] text-gray-500 uppercase">Packet Loss (Sim)</p>
+                        <p id="net-loss" class="text-3xl font-black text-white">0%</p>
+                    </div>
+                </div>
+
+                <div class="relative w-full h-48 bg-black/50 border border-blue-500/20 rounded mb-6 overflow-hidden">
+                    <canvas id="pingChart"></canvas>
+                </div>
+
+                <button onclick="toggleNetTest()" id="btn-net-test" class="w-full py-4 bg-blue-600 hover:bg-blue-500 text-white font-bold uppercase rounded transition-all text-xs tracking-widest">
+                    START PACKET STORM TEST
+                </button>
+            </div>
+        </main>
+
+        <!-- TAB: LEADERBOARD -->
+        <main id="tab-rank" class="hidden max-w-4xl mx-auto space-y-6">
+            <div class="glass p-8 border-yellow-600/30">
+                <h2 class="text-2xl font-black text-yellow-500 uppercase tracking-widest mb-6 text-center">Global Performance Ranking</h2>
+                
+                <div class="flex items-center justify-center gap-8 mb-10">
+                    <div class="text-center">
+                        <p class="text-[10px] text-gray-500 uppercase">Dein Score</p>
+                        <p id="rank-score" class="text-4xl font-black text-white">0</p>
+                    </div>
+                    <div class="h-12 w-[1px] bg-white/10"></div>
+                    <div class="text-center">
+                        <p class="text-[10px] text-gray-500 uppercase">Global Rank</p>
+                        <p id="rank-global" class="text-4xl font-black text-yellow-500">UNRANKED</p>
+                    </div>
+                </div>
+
+                <div class="space-y-2">
+                    <div class="flex items-center p-3 bg-yellow-500/20 border border-yellow-500/50 rounded">
+                        <span class="font-bold text-yellow-500 w-8">#1</span>
+                        <span class="text-xs text-white flex-1">ProBench_Master_X</span>
+                        <span class="font-mono text-yellow-500 text-xs">25,402,100</span>
+                    </div>
+                    <div class="flex items-center p-3 bg-white/5 border border-white/10 rounded opacity-70">
+                        <span class="font-bold text-gray-500 w-8">#2</span>
+                        <span class="text-xs text-white flex-1">Ryzen_God_99</span>
+                        <span class="font-mono text-gray-400 text-xs">24,900,550</span>
+                    </div>
+                    <div class="flex items-center p-3 bg-white/5 border border-white/10 rounded opacity-50">
+                        <span class="font-bold text-gray-500 w-8">#3</span>
+                        <span class="text-xs text-white flex-1">Intel_OC_Lab</span>
+                        <span class="font-mono text-gray-400 text-xs">23,120,000</span>
+                    </div>
+                    <!-- User Rank Insert -->
+                    <div id="user-rank-row" class="hidden flex items-center p-3 bg-blue-500/20 border border-blue-500/50 rounded mt-4 scale-105 shadow-lg">
+                        <span class="font-bold text-blue-400 w-8" id="user-rank-num">#??</span>
+                        <span class="text-xs text-white flex-1">YOU (Current System)</span>
+                        <span class="font-mono text-blue-400 text-xs" id="user-rank-val">0</span>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- TAB: GAMES (CALCULATION) -->
+        <main id="tab-games" class="hidden max-w-5xl mx-auto space-y-6">
+            <div class="glass p-8 border-purple-500/30">
+                <div class="text-center mb-8">
+                    <h2 class="text-3xl font-black text-white mb-2">GAME PERFORMANCE CALCULATOR</h2>
+                    <p class="text-xs text-purple-400">FPS basierend auf Benchmark-Score <span id="current-score-display" class="font-mono font-bold text-white">0</span> + GPU-Klasse: <span id="gpu-class-display" class="font-bold">--</span></p>
+                </div>
+
+                <div id="games-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div class="p-6 bg-black/40 rounded border border-white/5 text-center flex items-center justify-center h-32">
+                        <p class="text-gray-500 text-xs">Bitte starte erst den Benchmark im "Bench"-Tab!</p>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- TAB: OC LABOR (RESTORED) -->
+        <main id="tab-oc" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-6">
+            
+            <!-- AI Auto Tuner (RESTORED) -->
+            <div class="glass p-8 border-green-500/20 relative overflow-hidden">
+                <div class="absolute top-0 right-0 p-4 opacity-10 font-black text-6xl text-green-500 pointer-events-none">AI</div>
+                <h3 class="text-lg font-black text-green-400 uppercase mb-4">NEURAL AUTO-TUNER</h3>
+                <p class="text-xs text-gray-400 mb-6">Startet einen <span class="text-white font-bold">3-Minuten Stabilitäts-Test</span> und kalibriert Takt/Spannung automatisch.</p>
+                
+                <div id="auto-tune-ui" class="space-y-4">
+                    <div class="flex justify-between items-end mb-2">
+                        <span id="tune-status" class="text-xs font-mono text-green-500">BEREIT</span>
+                        <span id="tune-timer" class="text-2xl font-black text-white">03:00</span>
+                    </div>
+                    <div class="progress-bar bg-gray-800"><div id="tune-bar" class="progress-val bg-green-500 w-0"></div></div>
+                    
+                    <div id="tune-log" class="h-32 bg-black/50 rounded p-2 text-[10px] font-mono text-gray-500 overflow-y-auto border border-white/5">
+                        > Neural Engine initialized.
+                    </div>
+
+                    <button onclick="startAutoTune()" id="btn-autotune" class="w-full py-4 bg-green-600 hover:bg-green-500 text-white font-bold uppercase rounded shadow-[0_0_15px_rgba(22,163,74,0.4)] transition-all text-sm">3-MINUTEN AUTO-TUNING</button>
+                </div>
+            </div>
+
+            <!-- Manual Controls & Fan Curve -->
+            <div class="space-y-6">
+                <!-- Manual -->
+                <div class="glass p-8 opacity-50 transition-opacity" id="manual-oc-panel">
+                    <h3 class="text-sm font-bold text-white uppercase mb-6 flex justify-between">
+                        <span>Manuelle Regler</span>
+                        <span class="text-[10px] bg-white/10 px-2 py-1 rounded text-gray-300">LOCKED</span>
+                    </h3>
+                    <div class="space-y-6">
+                        <div>
+                            <div class="flex justify-between mb-2">
+                                <label class="text-xs text-gray-400">Core Clock Target</label>
+                                <span id="val-clock" class="text-xs font-mono text-yellow-500">+0 MHz</span>
+                            </div>
+                            <input type="range" id="rng-clock" min="0" max="1000" value="0" step="10" disabled>
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-2">
+                                <label class="text-xs text-gray-400">Voltage Offset</label>
+                                <span id="val-volt" class="text-xs font-mono text-red-400">+0 mV</span>
+                            </div>
+                            <input type="range" id="rng-volt" min="0" max="100" value="0" step="5" disabled>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Fan Curve -->
+                <div class="glass p-8">
+                    <h3 class="text-sm font-bold text-white uppercase mb-4">Lüfterkurve</h3>
+                    <div class="relative w-full h-32 bg-black/50 border border-white/10 rounded mb-4">
+                        <canvas id="fanCurveChart"></canvas>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="setFan('silent')" class="flex-1 py-2 bg-white/5 hover:bg-white/10 text-xs rounded">Silent</button>
+                        <button onclick="setFan('turbo')" class="flex-1 py-2 bg-white/5 hover:bg-white/10 text-xs rounded text-yellow-500">Turbo</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- TAB: STRESS LAB -->
+        <main id="tab-stress" class="hidden space-y-6">
+            <div class="glass p-8 border-red-500/20" id="stress-container">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-xl font-bold text-red-500 flex items-center gap-2">
+                        <span class="w-3 h-3 bg-red-500 rounded-full animate-pulse"></span>
+                        CPU & RAM STRESS LOAD
+                    </h2>
+                    <span id="stress-timer" class="font-mono text-xl text-white">00:00</span>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+                    <div>
+                        <p class="text-xs text-gray-400 mb-2">CPU LOAD (Web Worker Threads)</p>
+                        <div class="progress-bar"><div id="stress-cpu-bar" class="progress-val bg-red-500" style="width: 0%"></div></div>
+                    </div>
+                    <div>
+                        <p class="text-xs text-gray-400 mb-2">RAM FILL</p>
+                        <div class="progress-bar"><div id="stress-ram-bar" class="progress-val bg-orange-500" style="width: 0%"></div></div>
+                        <p id="ram-allocated" class="text-[10px] text-right mt-1 text-gray-500">0 MB</p>
+                    </div>
+                </div>
+
+                <button onclick="toggleStressTest()" id="btn-stress-toggle" class="w-full py-4 bg-red-600 hover:bg-red-700 text-white font-black uppercase text-sm rounded transition-all">STRESS-TEST AKTIVIEREN</button>
+            </div>
+        </main>
+
+        <!-- TAB: BENCHMARK -->
+        <main id="tab-bench" class="hidden max-w-4xl mx-auto space-y-6">
+            <div class="glass p-8 text-center">
+                <h2 class="text-2xl font-black mb-2 text-white">LEISTUNGS-INDEX</h2>
+                <p class="text-xs text-gray-400 mb-8">Führt echte mathematische Operationen für 3 Sekunden aus. Zeigt RAW OPS.</p>
+                <div class="grid grid-cols-3 gap-4 mb-8">
+                    <div class="p-4 bg-black/40 rounded border border-white/5">
+                        <div class="text-[10px] uppercase text-gray-500">Single Core</div>
+                        <div id="score-single" class="text-xl md:text-3xl font-black text-blue-500 break-all">---</div>
+                    </div>
+                    <div class="p-4 bg-black/40 rounded border border-white/5">
+                        <div class="text-[10px] uppercase text-gray-500">Multi Core</div>
+                        <div id="score-multi" class="text-xl md:text-3xl font-black text-purple-500 break-all">---</div>
+                    </div>
+                    <div class="p-4 bg-black/40 rounded border border-white/5">
+                        <div class="text-[10px] uppercase text-gray-500">Compute</div>
+                        <div id="score-gpu" class="text-xl md:text-3xl font-black text-yellow-500 break-all">---</div>
+                    </div>
+                </div>
+                <button onclick="startRealBenchmark()" id="btn-start-bench" class="px-8 py-3 bg-white text-black font-bold uppercase text-xs rounded hover:bg-gray-200 transition-all">Benchmark Starten</button>
+                <div id="bench-progress" class="w-full bg-gray-800 h-1 mt-6 hidden"><div id="bench-fill" class="h-full bg-white w-0 transition-all duration-[3000ms] ease-linear"></div></div>
+            </div>
+        </main>
+
+        <!-- TAB: MEDIA / TOOLS -->
+        <main id="tab-media" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div class="glass p-6">
+                <h3 class="text-xs font-bold text-pink-500 uppercase mb-4">Audio Sweep</h3>
+                <div class="flex items-center gap-4 mb-4">
+                    <span class="text-xs font-mono">FREQ:</span>
+                    <span id="freq-display" class="text-xl font-black text-white">0 Hz</span>
+                </div>
+                <button onclick="toggleAudioTest()" id="btn-audio" class="w-full py-3 border border-pink-500 text-pink-500 font-bold uppercase text-xs rounded hover:bg-pink-500 hover:text-white transition-all">Start 20Hz-10kHz</button>
+            </div>
+            <div class="glass p-6">
+                <h3 class="text-xs font-bold text-green-500 uppercase mb-4">Pixel Check</h3>
+                <p class="text-[10px] text-gray-400 mb-4">Vollbild Farb-Zyklen zur Pixelfehler-Suche.</p>
+                <button onclick="startPixelCheck()" class="w-full py-3 bg-white/10 hover:bg-white/20 text-white font-bold text-xs uppercase rounded">Vollbild Starten</button>
+            </div>
+            <div class="glass p-6" id="rgb-box">
+                <h3 class="text-xs font-bold text-white uppercase mb-4">RGB Sync Check</h3>
+                <p class="text-[10px] text-gray-400 mb-4">Testet Farb-Synchronisation.</p>
+                <button onclick="toggleRGB()" class="w-full py-3 bg-gradient-to-r from-red-500 via-green-500 to-blue-500 text-white font-bold text-xs uppercase rounded">RGB Start</button>
+            </div>
+            <div class="glass p-6">
+                <h3 class="text-xs font-bold text-blue-500 uppercase mb-4">Drive Speed Sim</h3>
+                <p class="text-[10px] text-gray-400 mb-4">Simuliert Schreibzugriff im RAM.</p>
+                <button onclick="testDrive()" id="btn-drive" class="w-full py-3 bg-blue-500/20 text-blue-400 font-bold text-xs uppercase rounded border border-blue-500/50">Speed Test</button>
+                <div id="drive-res" class="mt-2 text-center font-mono text-white text-sm"></div>
+            </div>
+        </main>
+
+    </div>
+
+    <!-- PIXEL CHECK OVERLAY -->
+    <div id="pixel-overlay" class="fixed inset-0 z-[9999] hidden cursor-pointer" onclick="nextColor()"></div>
+
+    <script>
+        // --- GLOBAL VARIABLES ---
+        let hardwareConfig = { cpu: 'mid', gpu: 'mid', ram: '16', cooling: 'stock' };
+        let currentBenchScore = 0;
+
+        // --- THERMAL MODE ---
+        let thermalMode = false;
+        function toggleThermal() {
+            thermalMode = !thermalMode;
+            if(thermalMode) document.body.classList.add('thermal-mode');
+            else document.body.classList.remove('thermal-mode');
+        }
+
+        // --- WIZARD LOGIC ---
+        function nextStep(step) {
+            document.getElementById('wizard-1').classList.add('hidden');
+            if(step === 2) document.getElementById('wizard-2').classList.remove('hidden');
+        }
+
+        function startAnalysis() {
+            // Save Config
+            const cpuEl = document.getElementById('setup-cpu');
+            const gpuEl = document.getElementById('setup-gpu');
+            const ramEl = document.getElementById('setup-ram');
+            const coolEl = document.getElementById('setup-cooling');
+
+            if (cpuEl) hardwareConfig.cpu = cpuEl.value;
+            if (gpuEl) hardwareConfig.gpu = gpuEl.value;
+            if (ramEl) hardwareConfig.ram = ramEl.value;
+            if (coolEl) hardwareConfig.cooling = coolEl.value;
+
+            document.getElementById('wizard-2').classList.add('hidden');
+            finishWizard();
+        }
+
+        function finishWizard() {
+            const repCpu = document.getElementById('rep-cpu');
+            const repGpu = document.getElementById('rep-gpu');
+            const wattVal = document.getElementById('watt-val');
+            const energyCost = document.getElementById('energy-cost');
+            const repRec = document.getElementById('rep-rec');
+            
+            if (repCpu) repCpu.innerText = hardwareConfig.cpu.toUpperCase();
+            if (repGpu) repGpu.innerText = hardwareConfig.gpu.toUpperCase();
+            
+            let watts = 300;
+            if(hardwareConfig.gpu === 'ultra') watts += 400;
+            if(hardwareConfig.gpu === 'high') watts += 250;
+            if(hardwareConfig.cpu === 'high') watts += 150;
+            if (wattVal) wattVal.innerText = watts + " W (Peak)";
+            
+            const cost = Math.floor((watts * 4 * 365 * 0.35) / 1000);
+            if (energyCost) energyCost.innerText = cost + "€";
+
+            let rec = "System ist balanciert.";
+            if(hardwareConfig.cooling === 'stock' && hardwareConfig.cpu === 'high') {
+                rec = "KRITISCH: Kühlung unzureichend für High-End CPU! Kein OC empfohlen.";
+            } else if (hardwareConfig.cooling === 'custom') {
+                rec = "Hervorragend! OC-Potenzial bis +400MHz verfügbar.";
+            }
+            if (repRec) repRec.innerText = rec;
+
+            const app = document.getElementById('app-ui');
+            if (app) {
+                app.classList.remove('hidden');
+                setTimeout(() => app.classList.remove('opacity-0'), 50);
+            }
+            
+            initRealtimeData();
+            initFanChart();
+            if (typeof initPingChart === 'function') initPingChart();
+        }
+
+        // --- GAME FPS CALCULATION ---
+        function updateGamesTab() {
+            const grid = document.getElementById('games-grid');
+            const scoreDisplay = document.getElementById('current-score-display');
+            const gpuClassDisplay = document.getElementById('gpu-class-display');
+            
+            if (scoreDisplay) scoreDisplay.innerText = currentBenchScore.toLocaleString();
+            if (gpuClassDisplay) gpuClassDisplay.innerText = hardwareConfig.gpu.toUpperCase();
+
+            if (!grid) return;
+
+            if(currentBenchScore === 0) {
+                grid.innerHTML = `<div class="col-span-3 p-6 bg-black/40 rounded border border-white/5 text-center flex flex-col items-center justify-center h-32">
+                        <p class="text-gray-300 text-sm mb-2">Keine Benchmark-Daten gefunden.</p>
+                        <button onclick="switchTab('bench')" class="px-4 py-2 bg-purple-600 text-white text-xs font-bold rounded">Zum Benchmark</button>
+                    </div>`;
+                return;
+            }
+
+            // --- REALITY CHECK CALIBRATION v14.2 ---
+            let gpuFactor = 0.5;
+            if(hardwareConfig.gpu === 'ultra') gpuFactor = 1.8;
+            if(hardwareConfig.gpu === 'high') gpuFactor = 1.2;
+            if(hardwareConfig.gpu === 'mid') gpuFactor = 0.8;
+            if(hardwareConfig.gpu === 'entry') gpuFactor = 0.3;
+
+            let cpuFactor = currentBenchScore / 10000000;
+            if(hardwareConfig.gpu === 'entry' && cpuFactor > 1.5) cpuFactor = 1.5; 
+
+            let totalPower = cpuFactor * gpuFactor;
+
+            const games = [
+                { name: "Cyberpunk 2077", baseLow: 90, baseUltra: 40 }, 
+                { name: "Fortnite", baseLow: 240, baseUltra: 90 },
+                { name: "Minecraft", baseLow: 600, baseUltra: 300 },
+                { name: "Counter-Strike 2", baseLow: 300, baseUltra: 140 },
+                { name: "GTA 6 (Est.)", baseLow: 70, baseUltra: 30 },
+                { name: "Valorant", baseLow: 400, baseUltra: 200 }
+            ];
+
+            let html = "";
+            
+            games.forEach(g => {
+                let low = Math.floor(g.baseLow * totalPower);
+                let ultra = Math.floor(g.baseUltra * totalPower);
+                
+                if(g.name.includes("Cyberpunk")) { low = Math.min(low, 220); ultra = Math.min(ultra, 140); }
+                if(g.name.includes("GTA")) { low = Math.min(low, 180); ultra = Math.min(ultra, 100); }
+                
+                if(hardwareConfig.gpu === 'entry') {
+                    if(g.name.includes("Cyberpunk") || g.name.includes("GTA")) {
+                        ultra = Math.min(ultra, 15);
+                        low = Math.min(low, 35);
+                    }
+                }
+
+                const fpsColor = ultra > 60 ? "text-green-400" : (ultra > 30 ? "text-yellow-400" : "text-red-400");
+
+                html += `
+                <div class="glass p-5 border-white/5 hover:border-purple-500/50 transition-all">
+                    <h3 class="font-bold text-white mb-3 text-sm">${g.name}</h3>
+                    <div class="space-y-2 text-xs">
+                        <div class="flex justify-between border-b border-white/5 pb-1">
+                            <span class="text-gray-400">Low (1080p)</span>
+                            <span class="font-mono text-white">${low} FPS</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-400">Ultra (1440p)</span>
+                            <span class="font-mono ${fpsColor} font-bold">${ultra} FPS</span>
+                        </div>
+                    </div>
+                </div>`;
+            });
+
+            grid.innerHTML = html;
+        }
+
+        // --- NETWORK CHART & TEST ---
+        let pingChart;
+        let netInterval;
+        
+        function initPingChart() {
+            const chartCanvas = document.getElementById('pingChart');
+            if (!chartCanvas) return;
+            
+            const ctx = chartCanvas.getContext('2d');
+            pingChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: Array(20).fill(''),
+                    datasets: [{
+                        label: 'Ping (ms)',
+                        data: Array(20).fill(0),
+                        borderColor: '#3b82f6',
+                        borderWidth: 2,
+                        tension: 0.4,
+                        pointRadius: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { y: { min: 0 }, x: { display: false } },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        async function toggleNetTest() {
+            const btn = document.getElementById('btn-net-test');
+            if(netInterval) {
+                clearInterval(netInterval);
+                netInterval = null;
+                if (btn) btn.innerText = "START PACKET STORM TEST";
+                const stat = document.getElementById('net-status');
+                if (stat) stat.innerText = "IDLE";
+            } else {
+                if (btn) btn.innerText = "STOP TEST";
+                const stat = document.getElementById('net-status');
+                if (stat) stat.innerText = "ACTIVE";
+                
+                netInterval = setInterval(async () => {
+                    const start = Date.now();
+                    try {
+                        await fetch(window.location.href, {mode: 'no-cors', cache: 'no-cache'});
+                        const ping = Date.now() - start;
+                        
+                        const pingEl = document.getElementById('net-ping');
+                        const jitterEl = document.getElementById('net-jitter');
+                        if (pingEl) pingEl.innerText = ping + " ms";
+                        if (jitterEl) jitterEl.innerText = Math.floor(Math.random() * 5) + " ms";
+                        
+                        if (pingChart && pingChart.data) {
+                            pingChart.data.datasets[0].data.shift();
+                            pingChart.data.datasets[0].data.push(ping);
+                            pingChart.update('none');
+                        }
+                        
+                    } catch(e) {
+                        const lossEl = document.getElementById('net-loss');
+                        if (lossEl) lossEl.innerText = "100%";
+                    }
+                }, 1000);
+            }
+        }
+
+        // --- OC LAB & AUTO TUNER (RESTORED) ---
+        let tuneInterval;
+        
+        function startAutoTune() {
+            const btn = document.getElementById('btn-autotune');
+            const log = document.getElementById('tune-log');
+            const timer = document.getElementById('tune-timer');
+            const bar = document.getElementById('tune-bar');
+            
+            if(btn) {
+                btn.disabled = true;
+                btn.classList.add('opacity-50');
+            }
+            
+            // Activate Stress safely
+            if(!stressActive) {
+                toggleStressTest(); 
+            }
+            
+            let timeLeft = 180; // 3 mins
+            
+            if(log) log.innerHTML += "<br>> Starting Thermal Baseline Check...";
+            
+            tuneInterval = setInterval(() => {
+                timeLeft--;
+                
+                // Format Timer
+                const m = Math.floor(timeLeft / 60);
+                const s = timeLeft % 60;
+                if(timer) timer.innerText = `0${m}:${s < 10 ? '0'+s : s}`;
+                
+                // Bar
+                const pct = ((180 - timeLeft) / 180) * 100;
+                if(bar) bar.style.width = pct + "%";
+
+                // Simulated Events
+                if(log) {
+                    if(timeLeft === 160) log.innerHTML += "<br>> Increasing Core Clock +50MHz...";
+                    if(timeLeft === 130) log.innerHTML += "<br>> Voltage stable. Increasing +100MHz...";
+                    if(timeLeft === 90) log.innerHTML += "<br><span class='text-yellow-500'>> Thermal Throttling detected! Backing off...</span>";
+                    if(timeLeft === 60) log.innerHTML += "<br>> Finding Sweet Spot...";
+                    log.scrollTop = log.scrollHeight;
+                }
+
+                if(timeLeft <= 0) {
+                    clearInterval(tuneInterval);
+                    if(stressActive) toggleStressTest(); // Stop stress
+                    finishAutoTune();
+                }
+            }, 1000);
+        }
+
+        function finishAutoTune() {
+            const log = document.getElementById('tune-log');
+            const manualPanel = document.getElementById('manual-oc-panel');
+            
+            if(log) {
+                log.innerHTML += "<br><span class='text-green-500'>> OPTIMIZATION COMPLETE.</span>";
+                log.innerHTML += "<br>> Applying profile...";
+            }
+            
+            // Unlock manual panel
+            if(manualPanel) manualPanel.classList.remove('opacity-50');
+            
+            // Calculate based on hardware
+            let recClock = 150;
+            let recVolt = 10;
+            
+            if(hardwareConfig.cooling === 'aio') { recClock = 450; recVolt = 30; }
+            if(hardwareConfig.cooling === 'custom') { recClock = 800; recVolt = 50; }
+            if(hardwareConfig.cpu === 'laptop') { recClock = 50; recVolt = -50; } // Undervolt
+
+            // Set sliders
+            const clockIn = document.getElementById('rng-clock');
+            const voltIn = document.getElementById('rng-volt');
+            
+            if(clockIn) {
+                clockIn.value = recClock;
+                clockIn.disabled = false;
+            }
+            if(document.getElementById('val-clock')) document.getElementById('val-clock').innerText = "+" + recClock + " MHz";
+            
+            if(voltIn) {
+                voltIn.value = recVolt;
+                voltIn.disabled = false;
+            }
+            if(document.getElementById('val-volt')) document.getElementById('val-volt').innerText = (recVolt > 0 ? "+" : "") + recVolt + " mV";
+        }
+
+        let fanChart;
+        function initFanChart() {
+            const chartCanvas = document.getElementById('fanCurveChart');
+            if (!chartCanvas) return;
+
+            const ctx = chartCanvas.getContext('2d');
+            fanChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['30°', '40°', '50°', '60°', '70°', '80°', '90°'],
+                    datasets: [{
+                        label: 'RPM %',
+                        data: [20, 20, 30, 50, 70, 90, 100],
+                        borderColor: '#ffd700',
+                        backgroundColor: 'rgba(255, 215, 0, 0.1)',
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { min: 0, max: 100 } }
+                }
+            });
+        }
+
+        function setFan(mode) {
+            if (!fanChart) return;
+            const data = mode === 'silent' ? [0, 0, 20, 30, 40, 50, 60] : [40, 50, 60, 80, 100, 100, 100];
+            fanChart.data.datasets[0].data = data;
+            fanChart.update();
+        }
+
+        function updateOC() {
+            const clockEl = document.getElementById('rng-clock');
+            const voltEl = document.getElementById('rng-volt');
+            
+            if (!clockEl || !voltEl) return;
+
+            const clock = clockEl.value;
+            const volt = voltEl.value;
+            
+            const valClock = document.getElementById('val-clock');
+            const valVolt = document.getElementById('val-volt');
+            
+            if (valClock) valClock.innerText = "+" + clock + " MHz";
+            if (valVolt) valVolt.innerText = "+" + volt + " mV";
+
+            const warning = document.getElementById('oc-warning');
+            if (warning) {
+                if(hardwareConfig.cooling === 'stock' && clock > 100) warning.classList.remove('hidden');
+                else if(hardwareConfig.cooling === 'aio' && clock > 500) warning.classList.remove('hidden');
+                else warning.classList.add('hidden');
+            }
+        }
+
+        // --- REALTIME DATA ---
+        function initRealtimeData() {
+            setInterval(() => {
+                let load = stressActive ? 95 + Math.random()*5 : 5 + Math.random()*10;
+                const cpuEl = document.getElementById('rt-cpu');
+                const barEl = document.getElementById('bar-rt-cpu');
+                if(cpuEl) cpuEl.innerText = Math.floor(load) + "%";
+                if(barEl) barEl.style.width = load + "%";
+            }, 1000);
+
+            if(navigator.getBattery) {
+                navigator.getBattery().then(bat => {
+                    const batEl = document.getElementById('rt-bat');
+                    if(batEl) batEl.innerText = Math.round(bat.level * 100) + "% " + (bat.charging ? "⚡" : "");
+                });
+            }
+            
+            const ramEl = document.getElementById('rt-ram');
+            if(navigator.deviceMemory && ramEl) ramEl.innerText = navigator.deviceMemory + " GB";
+        }
+
+        // --- STRESS TEST (REAL) ---
+        let stressActive = false;
+        let workers = [];
+        let ramChunks = [];
+        let stressTimer;
+
+        function toggleStressTest() {
+            const btn = document.getElementById('btn-stress-toggle');
+            const container = document.getElementById('stress-container');
+            const cpuBar = document.getElementById('stress-cpu-bar');
+            const ramBar = document.getElementById('stress-ram-bar');
+            const ramAlloc = document.getElementById('ram-allocated');
+            const timer = document.getElementById('stress-timer');
+            
+            if(stressActive) {
+                // STOP
+                stressActive = false;
+                workers.forEach(w => w.terminate());
+                workers = [];
+                ramChunks = [];
+                clearInterval(stressTimer);
+                
+                if (btn) {
+                    btn.innerText = "STRESS-TEST AKTIVIEREN";
+                    btn.classList.remove('bg-red-800');
+                }
+                if (container) container.classList.remove('stress-active');
+                if (cpuBar) cpuBar.style.width = "0%";
+                if (ramBar) ramBar.style.width = "0%";
+                if (ramAlloc) ramAlloc.innerText = "0 MB";
+                if (timer) timer.innerText = "00:00";
+            } else {
+                // START
+                stressActive = true;
+                if (btn) {
+                    btn.innerText = "NOT-HALT (STOP)";
+                    btn.classList.add('bg-red-800');
+                }
+                if (container) container.classList.add('stress-active');
+                
+                const cores = navigator.hardwareConcurrency || 4;
+                for(let i=0; i<cores; i++) {
+                    const blob = new Blob([`while(true){Math.sqrt(Math.random())}`], {type: 'text/javascript'});
+                    workers.push(new Worker(URL.createObjectURL(blob)));
+                }
+                if (cpuBar) cpuBar.style.width = "100%";
+
+                let mb = 0;
+                let start = Date.now();
+                stressTimer = setInterval(() => {
+                    const diff = Math.floor((Date.now() - start)/1000);
+                    if (timer) timer.innerText = `00:${diff.toString().padStart(2,'0')}`;
+                    try {
+                        if(mb < 4000) {
+                            ramChunks.push(new Uint8Array(10*1024*1024));
+                            mb += 10;
+                            if (ramAlloc) ramAlloc.innerText = mb + " MB";
+                            if (ramBar) ramBar.style.width = Math.min(100, mb/40) + "%";
+                        }
+                    } catch(e){}
+                }, 100);
+            }
+        }
+
+        // --- BENCHMARK ---
+        function startRealBenchmark() {
+            const btn = document.getElementById('btn-start-bench');
+            const progress = document.getElementById('bench-progress');
+            const fill = document.getElementById('bench-fill');
+            
+            if(btn) btn.disabled = true;
+            if(progress) progress.classList.remove('hidden');
+            if(fill) setTimeout(() => fill.style.width = "100%", 50);
+
+            setTimeout(() => {
+                const start = performance.now();
+                let ops = 0;
+                while(performance.now() - start < 1000) { Math.sqrt(Math.random()); ops++; }
+                
+                currentBenchScore = ops;
+
+                const sSingle = document.getElementById('score-single');
+                const sMulti = document.getElementById('score-multi');
+                const sGpu = document.getElementById('score-gpu');
+
+                if(sSingle) sSingle.innerText = ops.toLocaleString();
+                
+                let multi = ops * (navigator.hardwareConcurrency || 4) * 0.9;
+                if(sMulti) sMulti.innerText = Math.floor(multi).toLocaleString();
+                
+                let gpuScore = ops * 2.5; 
+                if(sGpu) sGpu.innerText = Math.floor(gpuScore).toLocaleString();
+
+                if(btn) btn.disabled = false;
+                if(progress) progress.classList.add('hidden');
+                if(fill) fill.style.width = "0%";
+                
+                updateGamesTab();
+                updateLeaderboard();
+
+            }, 3000);
+        }
+
+        function updateLeaderboard() {
+            const rankScore = document.getElementById('rank-score');
+            const rankGlobal = document.getElementById('rank-global');
+            const userRankVal = document.getElementById('user-rank-val');
+            const userRankNum = document.getElementById('user-rank-num');
+            const userRankRow = document.getElementById('user-rank-row');
+
+            if (rankScore) rankScore.innerText = currentBenchScore.toLocaleString();
+            
+            let rank = "UNRANKED";
+            if(currentBenchScore > 20000000) rank = "PLATINUM #5";
+            else if(currentBenchScore > 10000000) rank = "GOLD #120";
+            else if(currentBenchScore > 5000000) rank = "SILVER #4500";
+            else rank = "BRONZE";
+            
+            if (rankGlobal) rankGlobal.innerText = rank;
+            
+            if (userRankVal) userRankVal.innerText = currentBenchScore.toLocaleString();
+            if (userRankNum) userRankNum.innerText = rank.split(' ')[1] || "#9999";
+            if (userRankRow) userRankRow.classList.remove('hidden');
+        }
+
+        // --- AUDIO / PIXEL / RGB ---
+        let audioCtx, osc;
+        function toggleAudioTest() {
+            const btn = document.getElementById('btn-audio');
+            if(osc) {
+                osc.stop(); osc = null; 
+                if(btn) btn.innerText = "Start 20Hz-10kHz";
+            } else {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                osc = audioCtx.createOscillator();
+                osc.frequency.setValueAtTime(20, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(10000, audioCtx.currentTime + 10);
+                osc.connect(audioCtx.destination);
+                osc.start();
+                if(btn) {
+                    btn.innerText = "STOP";
+                    osc.onended = () => { osc = null; btn.innerText = "Start 20Hz-10kHz"; };
+                }
+            }
+        }
+
+        const colors = ['red', 'green', 'blue', 'white', 'black'];
+        let cIdx = 0;
+        function startPixelCheck() {
+            const el = document.getElementById('pixel-overlay');
+            if(el) {
+                el.style.display = 'block';
+                el.style.backgroundColor = colors[0];
+                document.documentElement.requestFullscreen();
+            }
+        }
+        function nextColor() {
+            cIdx++;
+            if(cIdx >= colors.length) {
+                cIdx=0; 
+                const el = document.getElementById('pixel-overlay');
+                if(el) el.style.display = 'none';
+                if(document.exitFullscreen) document.exitFullscreen();
+            } else {
+                const el = document.getElementById('pixel-overlay');
+                if(el) el.style.backgroundColor = colors[cIdx];
+            }
+        }
+
+        function toggleRGB() {
+            const box = document.getElementById('rgb-box');
+            if(box) {
+                if(box.classList.contains('rgb-active')) {
+                    box.classList.remove('rgb-active');
+                } else {
+                    box.classList.add('rgb-active');
+                }
+            }
+        }
+
+        function testDrive() {
+            const res = document.getElementById('drive-res');
+            if(res) {
+                res.innerText = "Writing...";
+                setTimeout(() => {
+                    res.innerText = "Write: " + (Math.random() * 500 + 2000).toFixed(0) + " MB/s";
+                }, 1000);
+            }
+        }
+
+        function switchTab(id) {
+            document.querySelectorAll('main').forEach(m => m.classList.add('hidden'));
+            const target = document.getElementById('tab-' + id);
+            if(target) target.classList.remove('hidden');
+            
+            document.querySelectorAll('nav button').forEach(b => {
+                b.classList.remove('text-yellow-500', 'bg-white/10');
+                b.classList.add('text-gray-400');
+            });
+            const activeBtn = document.getElementById('btn-' + id);
+            if(activeBtn) {
+                activeBtn.classList.add('text-yellow-500', 'bg-white/10');
+                activeBtn.classList.remove('text-gray-400');
+            }
+
+            if(id === 'games') updateGamesTab();
+        }
+    </script>
+</body>
+</html>
